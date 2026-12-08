@@ -38,11 +38,20 @@ fi
 
 mkdir -p dist
 tarball="dist/missivus-$version.tar.gz"
-# --no-xattrs/--disable-copyfile keep macOS from adding ._* AppleDouble files.
-COPYFILE_DISABLE=1 tar -czf "$tarball" -C "$stage" --no-xattrs missivus 2>/dev/null \
-  || COPYFILE_DISABLE=1 tar -czf "$tarball" -C "$stage" missivus
+if [ -n "${STAMP:-}" ]; then
+  # Set by tools/build-release.sh, which runs this in Docker with GNU tar: fixed times, order,
+  # owner and permissions, so that one commit always gives the same bytes.
+  chmod -R u=rwX,go=rX "$stage/missivus"
+  find "$stage/missivus" -exec touch -t "$STAMP" {} +
+  tar --sort=name --owner=0 --group=0 --numeric-owner --format=ustar -cf - -C "$stage" missivus \
+    | gzip -9 > "$tarball"
+else
+  # --no-xattrs/--disable-copyfile keep macOS from adding ._* AppleDouble files.
+  COPYFILE_DISABLE=1 tar -czf "$tarball" -C "$stage" --no-xattrs missivus 2>/dev/null \
+    || COPYFILE_DISABLE=1 tar -czf "$tarball" -C "$stage" missivus
+fi
 
 echo "built $tarball"
-tar -tzf "$tarball" | head -20
+tar -tzf "$tarball" | sed -n 1,20p
 echo "…"
 echo "$(tar -tzf "$tarball" | wc -l | tr -d ' ') entries, $(du -h "$tarball" | cut -f1 | tr -d ' ')"
