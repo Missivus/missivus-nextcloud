@@ -4,13 +4,7 @@ All notable changes to Missivus for Nextcloud. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
-
-### Changed
-
-- ci: the release workflow now creates the Release with GitHub's own gh CLI instead of the third-party softprops/action-gh-release (supply-chain hardening). No change to the plugin.
-
-## [0.2.0] — 2026-11-01
+## [0.2.0] — 2026-12-08
 
 ### Added
 
@@ -48,6 +42,10 @@ All notable changes to Missivus for Nextcloud. The format follows
 - Wording: the mailbox is described as the Graph/Exchange-scope target rather than "the shared
   mailbox every message is sent from"; a licensed user mailbox is as valid a target as a shared
   mailbox (and the only one that supports alias sending).
+- The repository moved to the Missivus GitHub organisation
+  (github.com/Missivus/missivus-nextcloud). Links point there; the old address redirects.
+- ci: the release workflow now creates the Release with GitHub's own gh CLI instead of the
+  third-party softprops/action-gh-release (supply-chain hardening). No change to the plugin.
 
 ## [0.1.1] — 2026-08-19
 
