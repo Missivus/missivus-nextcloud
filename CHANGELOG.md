@@ -21,7 +21,7 @@ All notable changes to Missivus for Nextcloud. The format follows
 
 First release. The third Missivus platform, after
 [Matomo](https://github.com/Solvetus/missivus-matomo) and
-[WordPress](https://github.com/Solvetus/missivus-wordpress): the same Graph transport class,
+[WordPress](https://github.com/Missivus/missivus-wordpress): the same Graph transport class,
 vendored byte-identical from missivus-matomo v0.1.4 (which includes the endpoint-URL redaction
 fix from its issue #1), behind a Nextcloud-native seam.
 
@@ -72,5 +72,5 @@ fix from its issue #1), behind a Nextcloud-native seam.
   `occ missivus:test` failing loudly with the real `AADSTS90002` body, and a core password-reset
   email provably routed through the seam.
 
-[0.1.1]: https://github.com/Solvetus/missivus-nextcloud/releases/tag/v0.1.1
-[0.1.0]: https://github.com/Solvetus/missivus-nextcloud/releases/tag/v0.1.0
+[0.1.1]: https://github.com/Missivus/missivus-nextcloud/releases/tag/v0.1.1
+[0.1.0]: https://github.com/Missivus/missivus-nextcloud/releases/tag/v0.1.0

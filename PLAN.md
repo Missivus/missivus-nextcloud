@@ -369,7 +369,7 @@ Release: small logical commits on `main`, tag `v0.1.0`, GitHub Release carrying 
 | GPLv3, AGPL only if required — verify | §2: XSD allows `GPL-3.0-or-later`; GPLv3 kept, evidence recorded |
 | all outbound system mail via Graph, app permissions, shared mailbox | §1, §3 (seam covers core + apps), §8 (auth) |
 | due diligence before design; STOP if duplicate | §0 — no duplicate; competitors recorded for docs |
-| repo Solvetus/missivus-nextcloud, app id `missivus`, `OCA\Missivus\`, includeIf identity | repo setup (see git history) |
+| repo Missivus/missivus-nextcloud, app id `missivus`, `OCA\Missivus\`, includeIf identity | repo setup (see git history) |
 | read Mailer/IMailer/IMessage/BeforeMessageSent/bootstrap/settings/IAppConfig/IClientService/ICacheFactory/OCS attrs/l10n/info.xml/occ | §§2–13, all (verified) items |
 | two most recent stable majors; PHP floor = older major's minimum | §2: NC 33+34, PHP 8.2 |
 | seam decided empirically, order 1→2→3, reasons + internals in PLAN | §3 (option 2 chosen over 1, reasons; STOP clause addressed), §13 |

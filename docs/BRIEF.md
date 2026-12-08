@@ -29,9 +29,9 @@ in the docs (that is the differentiator, as with WordPress).
 
 ## Repo
 
-`Solvetus/missivus-nextcloud` (public GitHub — create it with `gh repo create Solvetus/missivus-nextcloud --public`
+`Missivus/missivus-nextcloud` (public GitHub — create it with `gh repo create Missivus/missivus-nextcloud --public`
 if absent). Local folder is this one. App id `missivus`, namespace `OCA\Missivus\`. Initialise
-git here, remote `git@github.com:Solvetus/missivus-nextcloud.git`, branch `main`. Commit identity
+git here, remote `git@github.com:Missivus/missivus-nextcloud.git`, branch `main`. Commit identity
 comes from the `~/.gitconfig` includeIf for `/Users/rds/Projects/Solvetus/`.
 
 ## Read first (Nextcloud side)

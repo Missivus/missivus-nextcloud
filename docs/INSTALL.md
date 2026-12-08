@@ -425,7 +425,7 @@ it is.
 ## Getting help
 
 Open an issue at
-<https://github.com/Solvetus/missivus-nextcloud/issues>. Never paste a client secret,
+<https://github.com/Missivus/missivus-nextcloud/issues>. Never paste a client secret,
 a certificate, or a PEM file into an issue.
 
 If you would rather have this set up for you, [Solvetus](https://solvetus.com) does paid
