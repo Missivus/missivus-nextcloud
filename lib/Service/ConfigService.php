@@ -238,7 +238,7 @@ class ConfigService {
 			return null;
 		}
 		return $this->l->t(
-			'Microsoft refused to send as the From address %1$s from the sender mailbox %2$s (ErrorSendAsDenied). Either %1$s is not an alias of %2$s, or Exchange has SendFromAliasEnabled turned off (Set-OrganizationConfig -SendFromAliasEnabled $true). Alias sending also needs %2$s to be a user mailbox, not a shared mailbox.',
+			'Microsoft refused to send as the From address %1$s from the sender mailbox %2$s (ErrorSendAsDenied). Either %1$s is not an alias of %2$s, or Exchange has SendFromAliasEnabled turned off (Set-OrganizationConfig -SendFromAliasEnabled $true). If %2$s is a shared mailbox: Microsoft does not officially support sending from an alias of a shared mailbox. It worked in our test in December 2026, but that may change. A user mailbox is the supported setup.',
 			[$fromAddress, $this->get('sender_mailbox')]
 		);
 	}

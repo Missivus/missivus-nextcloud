@@ -283,7 +283,7 @@ class MailerTest extends MissivusTestCase {
 			$this->fail('expected a GraphException');
 		} catch (GraphException $e) {
 			$this->assertSame(403, $e->getHttpStatus());
-			foreach (['alias@example.com', 'noreply@example.com', 'not an alias', 'SendFromAliasEnabled', 'user mailbox', 'ErrorSendAsDenied'] as $needle) {
+			foreach (['alias@example.com', 'noreply@example.com', 'not an alias', 'SendFromAliasEnabled', 'user mailbox', 'not officially support', 'ErrorSendAsDenied'] as $needle) {
 				$this->assertStringContainsString($needle, $e->getMessage());
 			}
 		}
