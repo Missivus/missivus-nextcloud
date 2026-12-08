@@ -4,11 +4,48 @@ All notable changes to Missivus for Nextcloud. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] — 2026-12-08
+
+### Added
+
+- Optional **From address** (`from_address`): send with a different address in the From header
+  than the mailbox the Graph call and the Exchange scope target. Intended for an alias of the
+  configured mailbox — the Graph URL keeps the mailbox identity, only the From header changes.
+  Settable on the settings page, in `config.php`, or with
+  `occ config:app:set missivus from_address --lazy --value=…`. Requires `SendFromAliasEnabled` in
+  Exchange and a **user** mailbox (Microsoft does not support sending from an alias of a shared
+  mailbox). Left empty, behaviour is unchanged from 0.1.1: From is forced to the mailbox.
+- Exchange's `ErrorSendAsDenied` is now explained instead of surfacing as a bare error: when a From
+  address is configured, the settings page, the log, the test button and `occ missivus:test` name
+  the From address and the mailbox and give both usual causes (the alias is not on that mailbox, or
+  `SendFromAliasEnabled` is off). The redacted Graph response stays attached.
+- An invalid `from_address` — however it got there (`occ config:app:set`, `config.php`) — is
+  reported as a configuration problem and stops the send before any request to Microsoft. The
+  settings page already rejected it on save.
+- `occ missivus:status` shows `from_address`.
+- Install guide: **RBAC for Applications in Exchange Online** is now the recommended way to scope
+  `Mail.Send` (and `Mail.ReadWrite` for attachments over ~3 MB) to one mailbox; the Application
+  Access Policy stays as the legacy alternative. New "Upgrading from 0.1.1" section (App Store,
+  tarball and `occ` steps), alias instructions, the user-mailbox requirement for alias sending, an
+  `ErrorSendAsDenied` troubleshooting row, and matching FAQ and security-review text.
+- Translations (es, fr, it, pt_PT) for the new and reworded strings.
 
 ### Changed
 
-- ci: the release workflow now creates the Release with GitHub's own gh CLI instead of the third-party softprops/action-gh-release (supply-chain hardening). No change to the plugin.
+- **Forced-From behaviour when a From address is configured.** A message that asks for the Sender
+  mailbox itself as its From address is treated as the same identity as the From address: it gets
+  the From address, with no forced-From warning and no Reply-To. A message asking for any *other*
+  address is handled as in 0.1.1: From is forced to the From address, the requested address is kept
+  as Reply-To, and a warning naming both is logged. With no From address configured nothing
+  changes from 0.1.1.
+- The forced-From warning now says to point `mail_from_address`/`mail_domain` at the From address.
+- Wording: the mailbox is described as the Graph/Exchange-scope target rather than "the shared
+  mailbox every message is sent from"; a licensed user mailbox is as valid a target as a shared
+  mailbox (and the only one that supports alias sending).
+- The repository moved to the Missivus GitHub organisation
+  (github.com/Missivus/missivus-nextcloud). Links point there; the old address redirects.
+- ci: the release workflow now creates the Release with GitHub's own gh CLI instead of the
+  third-party softprops/action-gh-release (supply-chain hardening). No change to the plugin.
 
 ## [0.1.1] — 2026-08-19
 
@@ -72,5 +109,6 @@ fix from its issue #1), behind a Nextcloud-native seam.
   `occ missivus:test` failing loudly with the real `AADSTS90002` body, and a core password-reset
   email provably routed through the seam.
 
+[0.2.0]: https://github.com/Missivus/missivus-nextcloud/releases/tag/v0.2.0
 [0.1.1]: https://github.com/Missivus/missivus-nextcloud/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Missivus/missivus-nextcloud/releases/tag/v0.1.0
