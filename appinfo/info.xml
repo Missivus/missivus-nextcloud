@@ -23,12 +23,12 @@ Missivus is free and open source (GPLv3). If you would rather not do the Entra a
 	<author mail="support@missivus.com" homepage="https://solvetus.com">Solvetus</author>
 	<namespace>Missivus</namespace>
 	<documentation>
-		<admin>https://github.com/Solvetus/missivus-nextcloud/blob/main/docs/INSTALL.md</admin>
+		<admin>https://github.com/Missivus/missivus-nextcloud/blob/main/docs/INSTALL.md</admin>
 	</documentation>
 	<category>tools</category>
 	<website>https://missivus.com</website>
-	<bugs>https://github.com/Solvetus/missivus-nextcloud/issues</bugs>
-	<repository>https://github.com/Solvetus/missivus-nextcloud</repository>
+	<bugs>https://github.com/Missivus/missivus-nextcloud/issues</bugs>
+	<repository>https://github.com/Missivus/missivus-nextcloud</repository>
 	<!-- Screenshots are supplied by the owner before App Store publication:
 	     settings page + a delivered test email, uploaded to the repository and
 	     referenced here as raw URLs. -->

@@ -112,5 +112,5 @@ which Nextcloud already requires. Outbound HTTPS to `login.microsoftonline.com` 
 
 ### Where do I report a bug? A vulnerability?
 
-Bugs: <https://github.com/Solvetus/missivus-nextcloud/issues>. Vulnerabilities:
+Bugs: <https://github.com/Missivus/missivus-nextcloud/issues>. Vulnerabilities:
 `security@missivus.com`, not a public issue. Never paste a secret or a PEM into either.
