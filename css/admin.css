@@ -40,13 +40,16 @@
 #missivus-admin .missivus-notice {
 	margin: 12px 0;
 	max-width: 640px;
+	overflow-wrap: anywhere;
 }
+/* --color-error and --color-success are background shades in Nextcloud 33 and
+   34; --color-text-* are the variables for text on the page background. */
 #missivus-admin .missivus-notice-error,
 #missivus-admin .missivus-result-error {
-	color: var(--color-error, #b3261e);
+	color: var(--color-text-error, #bf0000);
 }
 #missivus-admin .missivus-result-ok {
-	color: var(--color-success, #2d7b41);
+	color: var(--color-text-success, #066e03);
 }
 #missivus-admin #missivus-test-result {
 	margin: 8px 0;
