@@ -153,8 +153,9 @@ From address be the mailbox itself, or an **alias** of it?
 | Mail to arrive from the mailbox itself (`noreply@example.com`) | A **shared mailbox** (below) | None — that is the point: Nextcloud gets a real, monitorable mailbox for free |
 | Mail to arrive from an alias of the mailbox (for example `kontakt@example.com`, via the optional **From address** in Part 7) | A **user mailbox** (below) | One Exchange Online licence |
 
-> **Sending from an alias needs a user mailbox.** Microsoft does not support sending from an alias
-> of a *shared* mailbox, so if you set a From address (Part 7) on a shared mailbox it will not work.
+> **For an alias, a user mailbox is the supported setup.** Microsoft does not officially support
+> sending from an alias of a *shared* mailbox. It worked in our test in December 2026, but that may
+> change, so do not build on it.
 > If you are not sure whether you will want an alias, choose the shared mailbox: you can move to a
 > user mailbox later by changing the **Sender mailbox**.
 
@@ -250,7 +251,36 @@ Connect-ExchangeOnline -UserPrincipalName admin@yourcompany.onmicrosoft.com
 
 ### Method A — RBAC for Applications (recommended)
 
-Three commands. The first tells Exchange about your app, the second describes "this one mailbox",
+**One-time prerequisite: a tenant that was never customised.** Check it first:
+
+```powershell
+Get-OrganizationConfig | Format-List IsDehydrated
+```
+
+`False` means there is nothing to do: go on to the three commands below. `True` means Exchange will
+refuse them until you run this, once per tenant:
+
+```powershell
+Enable-OrganizationCustomization
+```
+
+Without it, `New-ManagementScope` and `New-ManagementRoleAssignment` fail with:
+
+> The command you tried to run isn't currently allowed in your organization. To run this command,
+> you first need to run the command: Enable-OrganizationCustomization.
+
+It can need time and a second run. In our test the first run returned within seconds and still had
+no effect 45 minutes later; a second run took about a minute and a half and worked. If
+`IsDehydrated` still says `True` after a while, run the command again. Even after that, the role
+assignment can fail for some minutes (about 10 in our test) with:
+
+> You don't have access to create, change, or remove the "…" management role assignment. You must be
+> assigned a delegating role assignment to the management role or its parent in the hierarchy
+> without a scope restriction.
+
+Wait and retry the same command.
+
+**Now scope the app.** Three commands. The first tells Exchange about your app, the second describes "this one mailbox",
 the third gives the app the send role over exactly that mailbox:
 
 ```powershell
@@ -405,7 +435,7 @@ Go to **Administration settings → Missivus** and fill in:
 | Authentication method | **Client secret** (or **Certificate** if you chose Option B) |
 | Client secret | the **Value** you copied in Part 3 |
 | Sender mailbox | `noreply@example.com` from Part 4 |
-| From address (optional) | leave empty, or an alias of the sender mailbox — needs a **user** mailbox (see below) |
+| From address (optional) | leave empty, or an alias of the sender mailbox — a **user** mailbox is the supported setup (see below) |
 
 Tick **Send Nextcloud email through Microsoft Graph** and click **Save**. That is all the
 configuration Missivus needs.
@@ -444,25 +474,33 @@ the UI, and is never written to Nextcloud's database
 Application-only sending can only send as the mailbox Exchange has scoped the app to, so Missivus
 forces the From address to be the one you configured — the **Sender mailbox**, or the optional
 **From address** if you set one. Whatever an app asked for instead is preserved as Reply-To, and a
-warning naming both addresses goes to the log. To keep the log quiet, make Nextcloud's own From
-address match, in `config/config.php`:
+warning naming both addresses goes to the log. Make Nextcloud's own From address match, in
+`config/config.php`:
 
 ```php
 'mail_from_address' => 'noreply',
 'mail_domain' => 'example.com',
 ```
 
+This keeps the log quiet, and it keeps a wrong Reply-To out of your mail. Without these two
+settings, password-reset emails can carry a made-up Reply-To such as
+`lostpassword-noreply@localhost.localdomain`.
+
 #### Sending from an alias
 
 If Nextcloud's mail should arrive from a different address than the mailbox — for example an alias
 such as `kontakt@example.com` on the `noreply@example.com` mailbox — set **From address** to the
 alias. The Graph call and the Exchange scope (RBAC role assignment or access policy) still target
-the **Sender mailbox**; only the From header changes. This works only when:
+the **Sender mailbox**; only the From header changes.
 
-- the tenant has `SendFromAliasEnabled` turned on
-  (`Set-OrganizationConfig -SendFromAliasEnabled $true`), and
-- the mailbox is a **user mailbox** (Part 4). Microsoft does not support sending from an alias of a
-  shared mailbox.
+- **Required:** the tenant has `SendFromAliasEnabled` turned on
+  (`Set-OrganizationConfig -SendFromAliasEnabled $true`).
+- **Supported setup:** the mailbox is a **user mailbox** (Part 4). Microsoft does not officially
+  support sending from an alias of a shared mailbox. It worked in our test in December 2026, but
+  that may change.
+
+An alias has no display name of its own: recipients see the mailbox's display name next to the alias
+address.
 
 Set it on the settings page, or from the command line (`--lazy` stores it the way the settings page
 does), then check that Missivus sees it:
@@ -481,7 +519,7 @@ A value that is not an email address is rejected on the settings page. If one ge
 If a message asks for the Sender mailbox itself as its From address while a From address is
 configured, Missivus treats the two as the same identity: no warning, no Reply-To.
 
-Point `mail_from_address`/`mail_domain` at the alias to keep the log quiet, then send a test email
+Point `mail_from_address`/`mail_domain` at the alias (see above for why), then send a test email
 and check the delivered From line — a `202` only means Microsoft accepted the message, not that it
 kept the alias. If Exchange refuses the alias, the error says so and names both causes (the alias is
 not on that mailbox, or `SendFromAliasEnabled` is off); see the table below.
@@ -521,7 +559,10 @@ than the test button.
 | `AADSTS700027` or `invalid_client` with a certificate | The certificate Nextcloud is using is not the one uploaded to Entra | Re-upload `missivus.crt`; check the certificate path points at the PEM holding **both** the key and the certificate |
 | `AADSTS900023: Specified tenant identifier is not valid` | Wrong tenant ID | Recopy **Directory (tenant) ID** from the Overview page |
 | `ErrorAccessDenied` / `Access is denied` on send | The app's scope does not cover this mailbox, the permission was never granted, or a new assignment has not propagated yet | Method A (RBAC): re-run `Test-ServicePrincipalAuthorization` from Part 5 and allow up to 2 hours for Exchange's cache. Method B (policy): re-run `Test-ApplicationAccessPolicy` from Part 5 and re-check the green tick in Part 2 |
-| "Microsoft refused to send as the From address … (`ErrorSendAsDenied`)" | The **From address** is not an alias of the **Sender mailbox**, or `SendFromAliasEnabled` is off in Exchange, or the mailbox is a shared mailbox | Check the alias is on that mailbox (Part 4); run `Get-OrganizationConfig \| Format-List SendFromAliasEnabled` and, if it says False, `Set-OrganizationConfig -SendFromAliasEnabled $true`; use a **user** mailbox, not a shared one; or clear **From address** to send as the mailbox itself |
+| `ErrorAccessDenied` saying the app "only has the following permissions granted: ''" | With Method A (RBAC), the **Sender mailbox** is outside the app's scope, or the assignment has not propagated yet. The empty list is normal: Method A grants nothing in Entra | **Do not grant `Mail.Send` in Entra to fix this**: that grant is tenant-wide and cancels the RBAC scope, so the app could send as anyone. Check the **Sender mailbox** and the scope's filter (Part 5), then allow up to 2 hours without repeated attempts |
+| PowerShell: "The command you tried to run isn't currently allowed in your organization …" | The tenant was never customised | Run `Enable-OrganizationCustomization` once (Part 5, Method A); it can need a second run and some time |
+| PowerShell: "You don't have access to create, change, or remove the … management role assignment …" | `Enable-OrganizationCustomization` has only just been run and is not fully applied | Wait some minutes and retry the same command |
+| "Microsoft refused to send as the From address … (`ErrorSendAsDenied`)" | The **From address** is not an alias of the **Sender mailbox**, or `SendFromAliasEnabled` is off in Exchange. If the mailbox is a shared mailbox, that can also be the cause: Microsoft does not officially support aliases there (it worked in our test in December 2026, but that may change) | Check the alias is on that mailbox (Part 4); run `Get-OrganizationConfig \| Format-List SendFromAliasEnabled` and, if it says False, `Set-OrganizationConfig -SendFromAliasEnabled $true`; use a **user** mailbox, the supported setup; or clear **From address** to send as the mailbox itself |
 | `ErrorAccessDenied` only on large attachments | `Mail.ReadWrite` is missing | Method A: add the `Application Mail.ReadWrite` role assignment from Part 5. Method B: add it in Part 2 and grant admin consent again |
 | `MailboxNotEnabledForRESTAPI` | The sender address is not a real Exchange Online mailbox | Check the mailbox exists and the address is spelled right |
 | `The mailbox is either inactive, soft-deleted, or is hosted on-premise` | The mailbox has not finished provisioning | Wait fifteen minutes and try again |
@@ -542,9 +583,11 @@ it is.
 
 ---
 
-## Upgrading from 0.1.1 to 0.2.0
+## Upgrading to 0.2.1
 
-0.2.0 adds one optional setting, **From address** (Part 7). Nothing else about your setup changes:
+These steps work from 0.1.1 and from 0.2.0. 0.2.0 added one optional setting, **From address**
+(Part 7); 0.2.1 makes the messages on the settings page readable, improves how Microsoft's errors
+are redacted, and corrects this guide. Nothing else about your setup changes:
 
 - **Your settings are kept.** They live in Nextcloud's configuration, not in the app folder, and
   there is no database migration.
@@ -554,7 +597,7 @@ it is.
   sending from an alias (Part 4 and Part 7), or to move from an Application Access Policy to RBAC
   for Applications (Part 5, Method A), which is optional and independent of this upgrade.
 
-**From the Nextcloud App Store** (once 0.2.0 is published there):
+**From the Nextcloud App Store** (once 0.2.1 is published there):
 
 ```bash
 cd /var/www/nextcloud            # your Nextcloud directory
@@ -566,9 +609,9 @@ sudo -u www-data php occ app:update missivus
 ```bash
 cd /var/www/nextcloud            # your Nextcloud directory
 # 1. Keep the old version OUTSIDE the apps folder; Nextcloud loads everything inside it.
-sudo mv apps/missivus /root/missivus-0.1.1-backup       # or custom_apps/ if you use one
+sudo mv apps/missivus /root/missivus-old-backup         # or custom_apps/ if you use one
 # 2. Unpack the new version in its place.
-sudo tar -xzf /path/to/missivus-0.2.0.tar.gz -C apps/    # or custom_apps/
+sudo tar -xzf /path/to/missivus-0.2.1.tar.gz -C apps/    # or custom_apps/
 sudo chown -R www-data:www-data apps/missivus
 # 3. Let Nextcloud notice the new version.
 sudo -u www-data php occ upgrade
@@ -577,16 +620,30 @@ sudo -u www-data php occ upgrade
 Then, for either route:
 
 ```bash
-sudo -u www-data php occ app:list | grep missivus      # should show 0.2.0
-sudo -u www-data php occ missivus:status               # your settings, unchanged; from_address shows (not set)
+sudo -u www-data php occ app:list | grep missivus      # should show 0.2.1
+sudo -u www-data php occ missivus:status               # your settings, unchanged; coming from 0.1.1, from_address shows (not set)
 sudo -u www-data php occ missivus:test you@example.com # a real email through Graph
 ```
 
 If you want an alias as the From address, set it now (Part 7) and run the test again, then check
 the From line of the email that arrives.
 
-**Rolling back.** Put the backed-up folder back in `apps/`. Version 0.1.1 does not know the
-`from_address` setting and ignores it, so there is nothing to clear first.
+**Rolling back.** Move the new version out first, put the backed-up folder back **under the name
+`missivus`**, then run `occ upgrade`:
+
+```bash
+cd /var/www/nextcloud            # your Nextcloud directory
+sudo mv apps/missivus /root/missivus-0.2.1-backup       # or custom_apps/ if you use one
+sudo mv /root/missivus-old-backup apps/missivus         # or custom_apps/
+sudo -u www-data php occ upgrade
+```
+
+**Do not skip `occ upgrade`.** Nextcloud asks for an upgrade whenever an app's version differs from
+the one it recorded, also when the version is lower. Until you run it, the **whole Nextcloud** is in
+"upgrade required" mode: everyone sees a page titled "App update required" instead of their files.
+
+Version 0.1.1 does not know the `from_address` setting and ignores it, so there is nothing to clear
+first; mail then goes out from the mailbox itself.
 
 ---
 

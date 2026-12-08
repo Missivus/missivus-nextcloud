@@ -1,6 +1,6 @@
 # Security review — Missivus for Nextcloud
 
-Standing review, last updated **2026-11-01** (v0.2.0). Scope: this app's code and configuration
+Standing review, last updated **2026-12-08** (v0.2.1). Scope: this app's code and configuration
 surface. The vendored transport (`lib/Vendor/Solvetus/Missivus/`) inherits the review of its
 upstream, [missivus-matomo `docs/SECURITY.md`](https://github.com/Solvetus/missivus-matomo/blob/main/docs/SECURITY.md);
 its findings 1–3a and 12 apply here unchanged and are not repeated in full.
@@ -85,9 +85,10 @@ as before", never to "no mail" and never to "mail through an unexpected path".
 
 The optional `from_address` setting changes only the From header. The Graph call and the Exchange
 scope — the RBAC for Applications role assignment, or the Application Access Policy — still target
-`sender_mailbox`, and Exchange enforces that scope per mailbox under either method. What Exchange
-does with a From address that is *not* an alias of that mailbox is not covered by this review and is
-to be verified in a live tenant; Missivus does not rely on it.
+`sender_mailbox`, and Exchange enforces that scope per mailbox under either method. In a live
+test in December 2026 (one tenant, RBAC for Applications), Exchange refused a From address that was
+*not* an alias of that mailbox with `ErrorSendAsDenied`, and nothing was delivered. That check is
+Exchange's; Missivus does not rely on it.
 
 When Exchange answers `ErrorSendAsDenied` and a From address is configured, Missivus replaces the
 bare error with a message naming both addresses and the two usual causes (the alias is not on that

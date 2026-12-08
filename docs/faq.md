@@ -4,8 +4,8 @@
 
 Not if it is a shared mailbox: shared mailboxes in Microsoft 365 are free up to 50 GB, and Missivus
 only sends from it. That is much of the point of this design. A **user** mailbox needs an Exchange
-Online licence, and you only need one if you want to send from an alias of the mailbox (see below) —
-Microsoft does not support sending from an alias of a shared mailbox.
+Online licence. It is the supported setup if you want to send from an alias of the mailbox (see
+below): Microsoft does not officially support sending from an alias of a shared mailbox.
 
 ### Why not just configure SMTP?
 
@@ -64,18 +64,19 @@ sends with what is stored, not what is typed, so save first.
 
 Application-only sending can only send as the mailbox Exchange has scoped the app to. Missivus
 forces the From, keeps the requested address as Reply-To, and logs a warning naming both. Point
-`mail_from_address`/`mail_domain` in `config.php` at the mailbox and the warning goes quiet — or at
-the From address if you set one (below).
+`mail_from_address`/`mail_domain` in `config.php` at the mailbox, or at the From address if you set
+one (below). The warning goes quiet, and password-reset emails no longer carry a made-up Reply-To.
 
 ### Can I send from an alias of the mailbox instead of the mailbox itself?
 
-Yes, with two conditions. Set **From address** to the alias (for example `kontakt@` as an alias of
+Yes. Set **From address** to the alias (for example `kontakt@` as an alias of
 the `ft@` mailbox): the Graph call and the Exchange scope still target the mailbox, only the From
 header changes. Exchange preserves the alias only when the tenant has `SendFromAliasEnabled` turned
-on (`Set-OrganizationConfig -SendFromAliasEnabled $true`) and the mailbox is a **user mailbox** —
-Microsoft does not support sending from an alias of a shared mailbox. Leave the field empty and From
-is forced to the mailbox, as before. Always check the delivered From line, not just the 202
-acknowledgement.
+on (`Set-OrganizationConfig -SendFromAliasEnabled $true`). A **user mailbox** is the supported setup:
+Microsoft does not officially support sending from an alias of a shared mailbox. It worked in our
+test in December 2026, but that may change. Recipients see the mailbox's display name, also with an
+alias. Leave the field empty and From is forced to the mailbox, as before. Always check the delivered
+From line, not just the 202 acknowledgement.
 
 If Exchange refuses the address, Missivus shows a message naming both addresses and the two usual
 causes (the alias is not on that mailbox, or `SendFromAliasEnabled` is off) instead of a bare

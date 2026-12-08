@@ -27,7 +27,7 @@ company.
 | Who sends | A person's account, connected by clicking "Sign in" | The application itself |
 | Setup | A human logs in and stays logged in | Admin creates an app registration once |
 | Someone leaves the company | Mail breaks | Nothing happens |
-| Mailbox licence | Usually a licensed user | None for a shared mailbox (a user mailbox only if you want an alias) |
+| Mailbox licence | Usually a licensed user | None for a shared mailbox (a user mailbox is the supported setup if you want an alias) |
 | Blast radius | Whatever that person can do | One mailbox, enforced by Exchange |
 | Extra services | Sometimes an SMTP relay in between | None |
 
@@ -38,7 +38,7 @@ company.
 - Client secret or certificate credentials; tokens cached in Nextcloud's distributed cache with a
   safety margin
 - Forces From to the configured mailbox — or, with an optional **From address**, an alias of it
-  (requires `SendFromAliasEnabled` in Exchange and a user mailbox, not a shared one); a differing
+  (requires `SendFromAliasEnabled` in Exchange; a user mailbox is the supported setup); a differing
   requested sender is kept as Reply-To and logged
 - Attachments inline up to Graph's ~3 MB ceiling and via upload sessions above it
 - Optional fallback to Nextcloud's own mailer, **off by default**; every failure is logged at error
@@ -58,7 +58,7 @@ company.
 
 1. Follow [docs/INSTALL.md](docs/INSTALL.md): app registration → credential → mailbox →
    `Mail.Send` scoped to that one mailbox (RBAC for Applications, or the legacy application access
-   policy) → install → configure → test. Upgrading from 0.1.1? The guide has a section for it.
+   policy) → install → configure → test. Upgrading? The guide has a section for it.
 2. Questions the guide does not answer are probably in [docs/faq.md](docs/faq.md).
 
 > Missivus is free and open source (GPLv3). If you would rather not do the Entra and Exchange setup
