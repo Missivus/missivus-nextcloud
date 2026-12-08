@@ -4,6 +4,34 @@ All notable changes to Missivus for Nextcloud. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] — 2026-12-08
+
+### Fixed
+
+- Settings page: error and success messages are readable on Nextcloud 33 and 34, in light and
+  dark themes. They used Nextcloud's background shades as text colours. Long error text now wraps
+  inside the failure banner.
+- Shared-mailbox alias wording, in the app, its translations (es, fr, it, pt_PT) and the docs:
+  Microsoft does not officially support sending from an alias of a shared mailbox. It worked in our
+  test in December 2026, but that may change. A user mailbox is the supported setup.
+
+### Security
+
+- The vendored Graph transport is resynced, unedited, to missivus-matomo v1.0.1. What changes in
+  error output (settings page, `occ`, log): Microsoft's error bodies are redacted **before** they are
+  shortened, so part of a secret can no longer survive at the cut-off, and the AADSTS code in
+  Microsoft's error link (`…/error?code=…`) stays visible instead of being redacted.
+
+### Documentation
+
+- Rolling back needs `occ upgrade`; without it the whole Nextcloud shows "upgrade required".
+- Method A (RBAC for Applications): `Enable-OrganizationCustomization` is a one-time prerequisite in
+  tenants that were never customised. The exact errors and the waiting time are in the guide.
+- A 403 with an empty permission list must not be "fixed" by granting tenant-wide `Mail.Send`.
+- Why to set `mail_from_address`/`mail_domain` (Reply-To on password-reset emails), and which display
+  name recipients see with an alias.
+- Security review: Exchange refused a From address that is not an alias in a live test.
+
 ## [0.2.0] — 2026-12-08
 
 ### Added

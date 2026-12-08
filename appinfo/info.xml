@@ -10,7 +10,7 @@ Microsoft is retiring basic-authentication SMTP for Microsoft 365 — disabled b
 
 - Replaces the system mailer for core **and** every app; installing it changes nothing until you switch it on
 - Client secret or certificate credentials; tokens cached in Nextcloud's distributed cache
-- From is always the configured mailbox — or an alias of it via the optional `from_address` setting, which needs a user mailbox and `SendFromAliasEnabled` in Exchange (a differing requested sender is kept as Reply-To and logged)
+- From is always the configured mailbox — or an alias of it via the optional `from_address` setting, which needs `SendFromAliasEnabled` in Exchange; a user mailbox is the supported setup, because Microsoft does not officially support sending from an alias of a shared mailbox (a differing requested sender is kept as Reply-To and logged)
 - Attachments up to Graph's inline ceiling and beyond it via upload sessions
 - Optional fallback to Nextcloud's own mailer, **off by default**; every failure is logged loudly, never swallowed
 - Admin settings with a test-email button, `config.php` overrides for every value, and `occ missivus:test` / `occ missivus:status`
@@ -18,7 +18,7 @@ Microsoft is retiring basic-authentication SMTP for Microsoft 365 — disabled b
 **Privacy:** when enabled, this app connects to `login.microsoftonline.com` (to obtain access tokens) and `graph.microsoft.com` (to send mail). No other external service is contacted, and nothing is sent anywhere until you configure and enable it.
 
 Missivus is free and open source (GPLv3). If you would rather not do the Entra and Exchange setup yourself, [Solvetus](https://solvetus.com) offers paid installation and support.]]></description>
-	<version>0.2.0</version>
+	<version>0.2.1</version>
 	<licence>GPL-3.0-or-later</licence>
 	<author mail="support@missivus.com" homepage="https://solvetus.com">Solvetus</author>
 	<namespace>Missivus</namespace>
