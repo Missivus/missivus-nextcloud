@@ -14,8 +14,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # The image is only a toolbox here: bash, zip and GNU tar. Pinned by digest.
 image=composer:2@sha256:faffbcaa22e8687143d4d26d474105f78a9ab13cd2835e3292b52d2768d75e50
 # git rev-parse <tag>:libs/Solvetus/Missivus in missivus-matomo. Update it with every resync.
-transport_tag=v1.0.1
-transport_tree=b3186a240ddff3ff5aebd87b1802024c99292a5f
+transport_tag=v1.0.2  # same tree as v0.1.8
+transport_tree=289e39ca84e293a30218d4ac4a0dc71a4bba101f
 
 version="${1:?usage: $0 <version>}"
 package="dist/missivus-$version.tar.gz"
