@@ -16,6 +16,7 @@ declare(strict_types=1);
  *     php gate.php fail     <dir>                  configure, then make host A refuse every send
  *     php gate.php succeed  <dir>                  configure, then let host A accept every send
  *     php gate.php public   <dir>                  what a non-admin sees when a send fails
+ *     php gate.php send     <dir>                  one ordinary send through IMailer, as core makes it
  *
  * Every send goes through the IMailer Nextcloud hands out (the Missivus decorator), Nextcloud's own
  * HTTP client and its bundled Guzzle, against two TLS mock hosts on the loopback interface. Host A
@@ -137,6 +138,16 @@ if ($mode === 'fail' || $mode === 'succeed') {
 		]]),
 	] : null);
 	echo "configured ($mode)\n";
+	exit(0);
+}
+
+if ($mode === 'send') {
+	try {
+		$mailer->send(gateMessage($mailer, false));
+		echo "sent\n";
+	} catch (\Throwable $e) {
+		echo 'failed: ' . $e->getMessage() . "\n";
+	}
 	exit(0);
 }
 
@@ -289,7 +300,8 @@ function canaries(string $dir): array {
 function configure(string $dir): void {
 	$canaries = canaries($dir);
 	$config = \OCP\Server::get(\OCA\Missivus\Service\ConfigService::class);
-	foreach ([
+	// GATE_KEEP_SETTINGS=1 leaves the app's settings as they are (screenshots set their own).
+	foreach (getenv('GATE_KEEP_SETTINGS') === '1' ? [] : [
 		'enabled' => '1',
 		'tenant_id' => $canaries['tenant'],
 		'client_id' => $canaries['client'],

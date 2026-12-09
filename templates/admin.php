@@ -117,7 +117,7 @@ $toggle = static function (string $key, string $label, string $hint = '') use ($
 	<div id="missivus-test-result" role="status" aria-live="polite"></div>
 
 	<p class="missivus-privacy">
-		<?php p($l->t('When enabled, this app connects to login.microsoftonline.com to obtain access tokens and to graph.microsoft.com to send mail. No other external service is contacted.')) ?>
+		<?php p($l->t('When enabled, this app connects to login.microsoftonline.com to obtain access tokens and to graph.microsoft.com to send mail; attachments of 3 MB or more are uploaded to the Outlook host Microsoft names (outlook.office.com or outlook.office365.com). No other external service is contacted.')) ?>
 	</p>
 	<p class="missivus-support">
 		<?php print_unescaped($l->t(
