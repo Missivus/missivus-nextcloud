@@ -6,7 +6,58 @@ All notable changes to Missivus for Nextcloud. The format follows
 
 ## [Unreleased]
 
-- ci: GitHub builds the release tarball and attaches it to the Release with its SHA-256.
+## [0.3.0] — 2026-12-09
+
+### Security
+
+- **Redirects are never followed.** Nextcloud's HTTP client followed redirects, so a 307 or 308
+  from the token endpoint repeated the token request, client secret included, to the host the
+  redirect named. Every request now says `allow_redirects => false`; a 3xx is a failed send whose
+  message names the host and the status, never the target. It needed a compromised or
+  misconfigured endpoint, proxy or base-URL override: Microsoft does not redirect these requests.
+  Gates: `tests/Unit/RedirectGateTest` and `tests/Integration/run-gates.sh` (Nextcloud 33 and 34,
+  5 statuses × 6 steps), both seen failing on 0.2.1.
+- **A generic message for whoever triggered a failed send.** Users and visitors get "The email could
+  not be sent. An administrator can find the details in the Nextcloud log (reference: …)",
+  translated, with no chained exception. The detail (tenant, application, mailbox, Microsoft's
+  answer) is logged once under that reference, without the email's subject, and shown on the
+  settings page. On 0.2.1, Nextcloud core and `files_sharing` repeated it in their own log lines.
+  The test button and `occ missivus:test` keep the full detail for admins.
+- The vendored Graph transport is resynced, unedited, to missivus-matomo v1.0.2 (the same tree as
+  v0.1.8). No code change: the `@link` lines name the Missivus organisation, and one comment no
+  longer names another site.
+
+### Added
+
+- German, twice, as Nextcloud does it: `de` (Persönlich: Du) and `de_DE` (Förmlich: Sie). Terms
+  follow Microsoft's German (Verzeichnis-ID (Mandant), Anwendungs-ID (Client), Clientgeheimnis,
+  freigegebenes Postfach, Gesendete Elemente).
+- `tests/Unit/L10nTest`: every translatable string is in every language and nothing else is, the
+  `.js` files say what the `.json` files say, placeholders are kept.
+- App Store listing: German name, summary and description; categories, website, documentation
+  links and four screenshots from a test Nextcloud (fictitious Contoso values only).
+
+### Changed
+
+- Portuguese, French, Spanish and Italian use Microsoft's terms for Entra and Exchange (47
+  strings), and the English "Sent items" is now Outlook's "Sent Items".
+- The settings page and the store listing name the Outlook host that attachments of 3 MB or more
+  are uploaded to (`outlook.office.com` or `outlook.office365.com`).
+
+### Fixed
+
+- The "Last delivery failure" banner is cleared after any successful send through Graph, including
+  `occ missivus:test`, not only by the test button. A send that succeeded over the fallback keeps
+  it, because Graph still failed.
+
+### Documentation
+
+- Install guide: how to find a reference in the log, what a redirect error means, upgrading to
+  0.3.0. FAQ: the generic message, German. Security review: findings 12 and 13.
+
+### CI
+
+- GitHub builds the release tarball and attaches it to the Release with its SHA-256.
 
 ## [0.2.1] — 2026-12-08
 
@@ -141,6 +192,9 @@ fix from its issue #1), behind a Nextcloud-native seam.
   `occ missivus:test` failing loudly with the real `AADSTS90002` body, and a core password-reset
   email provably routed through the seam.
 
+[Unreleased]: https://github.com/Missivus/missivus-nextcloud/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Missivus/missivus-nextcloud/releases/tag/v0.3.0
+[0.2.1]: https://github.com/Missivus/missivus-nextcloud/releases/tag/v0.2.1
 [0.2.0]: https://github.com/Missivus/missivus-nextcloud/releases/tag/v0.2.0
 [0.1.1]: https://github.com/Missivus/missivus-nextcloud/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Missivus/missivus-nextcloud/releases/tag/v0.1.0

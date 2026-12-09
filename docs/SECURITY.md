@@ -1,9 +1,10 @@
 # Security review — Missivus for Nextcloud
 
-Standing review, last updated **2026-12-08** (v0.2.1). Scope: this app's code and configuration
+Standing review, last updated **2026-12-09** (v0.3.0). Scope: this app's code and configuration
 surface. The vendored transport (`lib/Vendor/Solvetus/Missivus/`) inherits the review of its
-upstream, [missivus-matomo `docs/SECURITY.md`](https://github.com/Solvetus/missivus-matomo/blob/main/docs/SECURITY.md);
-its findings 1–3a and 12 apply here unchanged and are not repeated in full.
+upstream, [missivus-matomo `docs/SECURITY.md`](https://github.com/Missivus/missivus-matomo/blob/main/docs/SECURITY.md);
+its findings 1–3a, 12 and 14 apply here unchanged and are not repeated in full. Its findings 13 and
+15 were about Matomo's adapter; this app's own versions of them are findings 13 and 12 below.
 
 Report vulnerabilities to `security@missivus.com`. Please do not open a public issue until a fix
 is out.
@@ -21,6 +22,8 @@ is out.
 | 9 | Token residency in the distributed cache | Accepted, documented |
 | 10 | Secret at rest in appconfig | Mitigated, not eliminated |
 | 11 | Unthrottled admin test emails | Accepted, documented |
+| 12 | Redirects were followed with credentials (≤ 0.2.1) | **Fixed in 0.3.0** |
+| 13 | A failed send's full detail was repeated by Nextcloud and the calling app (≤ 0.2.1) | **Fixed in 0.3.0** |
 
 ## Enforced and verified
 
@@ -55,6 +58,68 @@ as a final pass, with the current credential literals loaded. The suite drives p
 `graph_base_url`/`login_base_url` values through the real failure path and asserts the embedded
 credentials reach neither the log, the exception, nor the recorded failure; an Entra body echoing
 the configured secret is redacted everywhere.
+
+## Fixed in 0.3.0
+
+### 12. Redirects were followed with credentials — Low–Medium
+
+`Adapter\HttpClient` sent every request through Nextcloud's `IClientService` without
+`allow_redirects`. Nextcloud 33 and 34 hand out Guzzle 7 with its default redirect middleware, so a
+3xx with a `Location` was followed. Nextcloud's own redirect check only looks at the target host when
+`allow_local_remote_servers` is off, and it lets any public host through.
+
+What reached the host a redirect named was measured against 0.2.1 on Nextcloud 33 and 34, with
+two TLS hosts on the loopback interface and `allow_local_remote_servers` on (the case with no host
+check at all):
+
+- A **307 or 308** from the token endpoint repeated the token request, **client secret included**.
+  From Graph it repeated the request body: the message, or a 3.2 MB upload chunk.
+- A **301, 302 or 303** was followed as a request without a body; the tenant and the mailbox were
+  still in the URL.
+- Guzzle drops the `Authorization` header when the host changes, so the access token stayed behind.
+- In every case the send then went through as if nothing had happened.
+
+Microsoft does not redirect these requests and they go over verified TLS, so this needed a
+compromised or misconfigured endpoint, proxy or base-URL override.
+
+**Fix.** Every request now carries `allow_redirects => false`, which Nextcloud passes to Guzzle
+unchanged. A 3xx is a failed send. Its message names the host and the status, never the path or
+the redirect target.
+
+**Gates.** `tests/Unit/RedirectGateTest` runs the matrix against a client that follows redirects
+the way Guzzle does. `tests/Integration/run-gates.sh 33|34` runs it against the real Nextcloud
+client, in Docker without network: host A redirects each step of a send (token, sendMail, draft,
+upload session, upload, draft send) with 301, 302, 303, 307 and 308. Host B receives nothing in
+all 30 sends. Both gates failed on 0.2.1 before the fix.
+
+### 13. A failed send's detail was repeated where it did not belong — Low
+
+When a send failed, 0.2.1 threw an exception carrying Microsoft's (redacted) answer, which names the
+tenant, the application and the mailbox. What Nextcloud then did with it was checked on Nextcloud 34
+with a non-admin user and an anonymous visitor:
+
+- **Password reset** (anonymous): Nextcloud answers "success" whatever happens and shows nothing.
+- **A note on a share by email** (non-admin): the user sees "Failed to update share."
+- **The log**: the detail was written twice per failed send, once by Missivus and once more by
+  Nextcloud core or `files_sharing`, which log the exception's message. Missivus's own line also
+  carried the email's subject, which can be user content.
+
+So no screen in Nextcloud itself showed the detail to a non-admin. But any app that shows the
+exception's message to its user would have shown it.
+
+**Fix.** Missivus now throws a generic, translated message with a random 8-character reference:
+"The email could not be sent. An administrator can find the details in the Nextcloud log
+(reference: …)". The exception has no status, no response body and no previous exception. The
+detail is logged **once**, under the same reference, without the subject, and shown on the settings
+page. The test button and `occ missivus:test` are for administrators and still show the full
+(redacted) detail. The public error is used for everything else.
+
+**Gate.** `tests/Integration/run-gates.sh` creates a non-admin user who shares a file by email,
+makes Graph refuse, then changes the share's note and asks for a password reset anonymously. It
+checks that neither response names the tenant or the application, that exactly one log line per
+failed send carries the detail, that the line comes from Missivus with a reference, and that
+Nextcloud's own line repeats only the reference. On 0.2.1 it found four detailed lines, two of them
+from `files_sharing` and core.
 
 ## Accepted risks, with reasons
 

@@ -40,7 +40,7 @@ Microsoft stellt die SMTP-Standardauthentifizierung für Microsoft 365 ein: für
 **Datenschutz:** Wenn aktiviert, verbindet sich diese App mit `login.microsoftonline.com` (Zugriffstoken) und `graph.microsoft.com` (E-Mail-Versand); Anhänge ab 3 MB werden auf den Outlook-Server hochgeladen, den Microsoft angibt (`outlook.office.com` oder `outlook.office365.com`). Kein anderer externer Dienst wird kontaktiert, und nichts wird gesendet, bevor die App eingerichtet und eingeschaltet ist.
 
 Missivus ist kostenlos und Open Source (GPLv3). Wer die Einrichtung von Entra und Exchange nicht selbst übernehmen möchte: [Solvetus](https://solvetus.com) bietet kostenpflichtige Installation und Support an (auf Englisch).]]></description>
-	<version>0.2.1</version>
+	<version>0.3.0</version>
 	<licence>GPL-3.0-or-later</licence>
 	<author mail="support@missivus.com" homepage="https://solvetus.com">Solvetus</author>
 	<namespace>Missivus</namespace>

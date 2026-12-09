@@ -100,6 +100,20 @@ Graph's JSON send call only carries custom headers whose names start with `x-`, 
 `Auto-Submitted` are dropped, with a log warning naming them. In practice this has no visible
 effect on Nextcloud's own mail.
 
+### A user saw "The email could not be sent … (reference: …)". What now?
+
+That is what Missivus shows to whoever triggered a failed email: a user, or a visitor resetting a
+password. It names nothing about your tenant on purpose. Search Nextcloud's log for the reference
+(`grep 'reference 1a2b3c4d' data/nextcloud.log`): that line has Microsoft's answer. The settings
+page shows the most recent failure with its reference too. Fix the cause, then press **Send test
+email**; the banner goes away after the next successful send.
+
+### Is it available in German?
+
+Yes, since 0.3.0, in both of Nextcloud's German variants: **Deutsch (Persönlich: Du)** and
+**Deutsch (Förmlich: Sie)**. Each admin's language setting picks one. Also in Portuguese (Portugal),
+French, Spanish and Italian.
+
 ### What do the Microsoft error codes mean?
 
 The table at the end of [INSTALL.md](INSTALL.md) maps the common ones (`AADSTS7000215`,

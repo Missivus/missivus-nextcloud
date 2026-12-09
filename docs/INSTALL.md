@@ -573,7 +573,24 @@ than the test button.
 
 Missivus writes every failure to Nextcloud's log at error level with `"app":"missivus"`
 (**Administration settings → Logging**, or `data/nextcloud.log`), and the most recent failure is
-shown at the top of the settings page. Secrets are redacted before anything is logged.
+shown at the top of the settings page until the next successful send. Secrets are redacted before
+anything is logged.
+
+Users and visitors never see that detail. Whoever triggered the email gets "The email could not be
+sent. An administrator can find the details in the Nextcloud log (reference: 1a2b3c4d)". If someone
+reports that message, search the log for the reference:
+
+```bash
+grep 'reference 1a2b3c4d' /var/www/nextcloud/data/nextcloud.log   # your data directory
+```
+
+The settings page shows the same reference in front of the most recent failure. **Send test email**
+and `occ missivus:test` are for administrators and show the detail directly.
+
+`… answered with a redirect (HTTP 3xx)` means something between Nextcloud and Microsoft (usually a
+proxy, or a wrong `login_base_url`/`graph_base_url` override in `config.php`) redirected the
+request. Microsoft does not do that, and Missivus never follows a redirect, so nothing was sent.
+Fix the proxy or the override.
 
 If Entra rejects the certificate assertion with a signature error and you have checked everything
 above, add `'certificate_algorithm' => 'RS256'` to the `missivus` array in `config.php`. Missivus
@@ -583,11 +600,10 @@ it is.
 
 ---
 
-## Upgrading to 0.2.1
+## Upgrading to 0.3.0
 
-These steps work from 0.1.1 and from 0.2.0. 0.2.0 added one optional setting, **From address**
-(Part 7); 0.2.1 makes the messages on the settings page readable, improves how Microsoft's errors
-are redacted, and corrects this guide. Nothing else about your setup changes:
+These steps work from 0.1.1, 0.2.0 and 0.2.1. 0.2.0 added one optional setting, **From address**
+(Part 7). 0.3.0 changes nothing in your setup either:
 
 - **Your settings are kept.** They live in Nextcloud's configuration, not in the app folder, and
   there is no database migration.
@@ -597,7 +613,17 @@ are redacted, and corrects this guide. Nothing else about your setup changes:
   sending from an alias (Part 4 and Part 7), or to move from an Application Access Policy to RBAC
   for Applications (Part 5, Method A), which is optional and independent of this upgrade.
 
-**From the Nextcloud App Store** (once 0.2.1 is published there):
+What you may notice after 0.3.0:
+
+- A user who triggers an email that fails now sees a generic message with a reference instead of
+  Microsoft's error. The detail is in the log under that reference (see "When it does not work").
+- A redirect from Microsoft's endpoints is now a failed send. Microsoft does not redirect, so this
+  only shows if a proxy or a `config.php` override was doing it.
+- The settings page is now also in German. Nextcloud picks it from each admin's language:
+  **Deutsch (Persönlich: Du)** or **Deutsch (Förmlich: Sie)**.
+- The failure banner clears itself after the next successful send, including `occ missivus:test`.
+
+**From the Nextcloud App Store** (once 0.3.0 is published there):
 
 ```bash
 cd /var/www/nextcloud            # your Nextcloud directory
@@ -611,7 +637,7 @@ cd /var/www/nextcloud            # your Nextcloud directory
 # 1. Keep the old version OUTSIDE the apps folder; Nextcloud loads everything inside it.
 sudo mv apps/missivus /root/missivus-old-backup         # or custom_apps/ if you use one
 # 2. Unpack the new version in its place.
-sudo tar -xzf /path/to/missivus-0.2.1.tar.gz -C apps/    # or custom_apps/
+sudo tar -xzf /path/to/missivus-0.3.0.tar.gz -C apps/    # or custom_apps/
 sudo chown -R www-data:www-data apps/missivus
 # 3. Let Nextcloud notice the new version.
 sudo -u www-data php occ upgrade
@@ -620,7 +646,7 @@ sudo -u www-data php occ upgrade
 Then, for either route:
 
 ```bash
-sudo -u www-data php occ app:list | grep missivus      # should show 0.2.1
+sudo -u www-data php occ app:list | grep missivus      # should show 0.3.0
 sudo -u www-data php occ missivus:status               # your settings, unchanged; coming from 0.1.1, from_address shows (not set)
 sudo -u www-data php occ missivus:test you@example.com # a real email through Graph
 ```
@@ -633,7 +659,7 @@ the From line of the email that arrives.
 
 ```bash
 cd /var/www/nextcloud            # your Nextcloud directory
-sudo mv apps/missivus /root/missivus-0.2.1-backup       # or custom_apps/ if you use one
+sudo mv apps/missivus /root/missivus-0.3.0-backup       # or custom_apps/ if you use one
 sudo mv /root/missivus-old-backup apps/missivus         # or custom_apps/
 sudo -u www-data php occ upgrade
 ```
@@ -643,7 +669,8 @@ the one it recorded, also when the version is lower. Until you run it, the **who
 "upgrade required" mode: everyone sees a page titled "App update required" instead of their files.
 
 Version 0.1.1 does not know the `from_address` setting and ignores it, so there is nothing to clear
-first; mail then goes out from the mailbox itself.
+first; mail then goes out from the mailbox itself. Rolling back to 0.2.1 or older brings back the
+redirect issue fixed in 0.3.0 (see `docs/SECURITY.md`, finding 12).
 
 ---
 

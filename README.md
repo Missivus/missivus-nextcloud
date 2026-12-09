@@ -42,7 +42,11 @@ company.
   requested sender is kept as Reply-To and logged
 - Attachments inline up to Graph's ~3 MB ceiling and via upload sessions above it
 - Optional fallback to Nextcloud's own mailer, **off by default**; every failure is logged at error
-  level and shown on the settings page — never swallowed
+  level and shown on the settings page — never swallowed. Whoever triggered the email (a user, a
+  visitor resetting a password) gets a generic message with a reference; the detail is in the log
+  under that reference, for the admin
+- Never follows a redirect: a 3xx from Microsoft's endpoints is a failed send, so a credential
+  cannot be repeated to another host
 - Admin settings with a test-email button, `config.php` overrides for every value (a file-managed
   secret never touches the database), and `occ missivus:test` / `occ missivus:status`
 - Ships switched **off**: installing it changes nothing until you turn it on
@@ -67,8 +71,9 @@ company.
 ## External services
 
 When enabled, this app connects to `login.microsoftonline.com` (to obtain access tokens) and
-`graph.microsoft.com` (to send mail). No other external service is contacted, and nothing is sent
-anywhere until you configure and enable it.
+`graph.microsoft.com` (to send mail). Attachments of 3 MB or more are uploaded to the Outlook host
+Microsoft names in its answer (`outlook.office.com` or `outlook.office365.com`). No other external
+service is contacted, and nothing is sent anywhere until you configure and enable it.
 
 ## Security
 
@@ -86,12 +91,15 @@ tools/build-tarball.sh  # dist/missivus-<version>.tar.gz in App Store layout
 ```
 
 The Graph transport under `lib/Vendor/Solvetus/Missivus/` is vendored **unchanged** from
-[missivus-matomo](https://github.com/Solvetus/missivus-matomo) — the same class every Missivus
+[missivus-matomo](https://github.com/Missivus/missivus-matomo) — the same class every Missivus
 port ships. Fixes to it go upstream first, never here; each release proves the tree is
 byte-identical with `diff -r`. Architecture and the exact Nextcloud internals this app depends on
 are recorded in [PLAN.md](PLAN.md).
 
-Translations (PT-PT, FR, ES, IT) are AI-produced and human-reviewed — corrections welcome.
+Languages: English, German (`de` informal and `de_DE` formal, as Nextcloud does it), Portuguese
+(Portugal), French, Spanish and Italian. The translations use Microsoft's own terms for Entra and
+Exchange in each language. They are AI-produced; Portuguese, French, Spanish and Italian are
+human-reviewed, German not yet — corrections welcome.
 
 ## Licence
 
