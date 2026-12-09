@@ -95,7 +95,7 @@ $toggle = static function (string $key, string $label, string $hint = '') use ($
 		); ?>
 		<?php $field('sender_mailbox', $l->t('Sender mailbox'), 'text', $l->t('The mailbox used for the Graph call and the one the app\'s permission is scoped to. Point mail_from_address and mail_domain at the From address.')); ?>
 		<?php $field('from_address', $l->t('From address (optional)'), 'text', $l->t('Leave empty to send as the sender mailbox. Set to an alias of the sender mailbox to send with that alias in the From header. Requires SendFromAliasEnabled in Exchange. A user mailbox is the supported setup: Microsoft does not officially support sending from an alias of a shared mailbox. It worked in our test in December 2026, but that may change.')); ?>
-		<?php $toggle('save_to_sent', $l->t('Keep a copy in the mailbox\'s Sent items')); ?>
+		<?php $toggle('save_to_sent', $l->t('Keep a copy in the mailbox\'s Sent Items')); ?>
 		<?php $toggle('fallback_to_system', $l->t('Fall back to Nextcloud\'s own mailer when Graph fails'), $l->t('Off by default. Failures are always logged either way.')); ?>
 
 		<div class="missivus-actions">
