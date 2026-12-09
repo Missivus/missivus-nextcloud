@@ -15,6 +15,7 @@ use OCA\Missivus\Adapter\Logger;
 use OCA\Missivus\Adapter\TokenCache;
 use OCA\Missivus\Service\ConfigService;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IL10N;
 use OCP\Mail\Events\BeforeMessageSent;
 use OCP\Mail\IAttachment;
 use OCP\Mail\IEMailTemplate;
@@ -40,6 +41,7 @@ class GraphMailer implements IMailer {
 		private TokenCache $tokenCache,
 		private Logger $logger,
 		private IEventDispatcher $dispatcher,
+		private IL10N $l,
 	) {
 	}
 
@@ -70,10 +72,18 @@ class GraphMailer implements IMailer {
 
 	/**
 	 * Mirrors core's contract: returns the failed recipients, throws when the
-	 * message could not be sent. A Graph failure is logged at error level
-	 * (redacted), recorded for the settings page, and then either rethrown
-	 * (fallback off — the default) or handed to Nextcloud's own mailer
-	 * (fallback on). Never silent, in either position of the switch.
+	 * message could not be sent. A Graph failure is logged once at error level
+	 * (redacted, under a reference), recorded for the settings page, and then
+	 * either handed to Nextcloud's own mailer (fallback on) or answered with a
+	 * generic exception that carries only the reference (fallback off — the
+	 * default). Never silent, in either position of the switch.
+	 *
+	 * The generic exception is what whoever triggered the mail can see. The
+	 * redacted detail still names the tenant, the application and the mailbox,
+	 * and core and other apps pass exception messages on: to their own log
+	 * lines, and sometimes to the user. So it is generic for everybody, admins
+	 * included; admins find the detail under the reference, in the log and on
+	 * the settings page.
 	 *
 	 * @return string[] failed recipients
 	 * @throws \Exception
@@ -90,23 +100,31 @@ class GraphMailer implements IMailer {
 
 		try {
 			$this->sendViaGraph($message);
-			return [];
 		} catch (\Throwable $e) {
 			$redacted = $this->redactThrowable($e);
-			$this->logger->error('Missivus could not send "' . $message->getSubject() . '" through Microsoft Graph: ' . $redacted->getMessage());
-			$this->config->recordFailure($redacted->getMessage());
+			$reference = $redacted->toPublic('Nextcloud log')->getReference();
+			$this->logger->error('Missivus: sending through Microsoft Graph failed (reference ' . $reference . '): ' . $redacted->getMessage());
+			$this->config->recordFailure('Reference ' . $reference . ': ' . $redacted->getMessage());
 			if ($this->config->getBool('fallback_to_system')) {
-				$this->logger->warning('Missivus: falling back to the Nextcloud system mailer.');
+				$this->logger->warning('Missivus: falling back to the Nextcloud system mailer (reference ' . $reference . ').');
 				return $this->inner->send($message);
 			}
-			throw $redacted;
+			// No previous: hosts print exception chains.
+			throw new GraphException($this->l->t(
+				'The email could not be sent. An administrator can find the details in the Nextcloud log (reference: %s).',
+				[$reference]
+			));
 		}
+		$this->config->clearFailure();
+		return [];
 	}
 
 	/**
 	 * The test path: ignores the enabled switch and the fallback (a test that
 	 * quietly succeeded over SMTP proves nothing about Graph) and throws the
-	 * redacted failure for the caller to surface.
+	 * redacted failure for the caller to surface. Its callers are admin-only:
+	 * the settings page's test button and occ missivus:test. A success clears
+	 * the settings page's failure banner, as any successful Graph send does.
 	 *
 	 * @throws GraphException
 	 */
@@ -119,6 +137,7 @@ class GraphMailer implements IMailer {
 		} catch (\Throwable $e) {
 			throw $this->redactThrowable($e);
 		}
+		$this->config->clearFailure();
 	}
 
 	public function getInner(): IMailer {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# The real-stack redirect gate, in Docker: the official Nextcloud image, no network, the app under
+# The real-stack gates (redirects, then what a non-admin sees when a send fails), in Docker: the official Nextcloud image, no network, the app under
 # test installed from this checkout (or from a git ref), two TLS mock hosts on the loopback.
 #
 #     tests/Integration/run-gates.sh 34            # the working tree on nextcloud:34
@@ -52,7 +52,22 @@ done
 until asw test -f $G/a.base -a -f $G/b.base; do sleep 0.2; done
 
 status=0
+echo "== redirect gate"
 asw php /gate/gate.php redirect $G || status=$?
+
+echo; echo "== public-error gate"
+occ app:enable sharebymail >/dev/null
+docker exec -u www-data -w $R -e OC_PASS=local-Only-Alice-42 "$container" php occ user:add --password-from-env alice >/dev/null
+occ user:setting alice settings email alice@example.org
+occ user:setting alice core lang en
+asw php /gate/gate.php public $G || status=$?
+
+echo; echo "== banner: occ missivus:test after a failure"
+asw php /gate/gate.php succeed $G
+echo "before: $(occ config:app:get missivus last_error | cut -c1-80)"
+occ missivus:test someone@example.org
+after="$(occ config:app:get missivus last_error || true)"
+if [ -z "$after" ]; then echo "banner cleared"; else echo "banner still set: ${after:0:80}"; status=1; fi
 for role in a b; do
   if asw test -s $G/$role.stderr; then echo "mock host $role stderr:"; asw cat $G/$role.stderr; fi
 done

@@ -109,7 +109,6 @@ class ApiController extends OCSController {
 				'message' => $mailer->redact($e->getMessage()),
 			]);
 		}
-		$this->config->clearFailure();
 		return new DataResponse([
 			'success' => true,
 			'message' => $this->l->t('Test email sent to %s through Microsoft Graph.', [$email]),

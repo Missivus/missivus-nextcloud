@@ -268,7 +268,14 @@ class ConfigService {
 		$this->appConfig->setValueString(Application::APP_ID, 'last_error_at', (string)time(), lazy: true);
 	}
 
+	/**
+	 * Called after every successful Graph send, so it writes only when there
+	 * is something to clear.
+	 */
 	public function clearFailure(): void {
+		if ($this->getLastFailure() === null) {
+			return;
+		}
 		$this->appConfig->setValueString(Application::APP_ID, 'last_error', '', lazy: true);
 		$this->appConfig->setValueString(Application::APP_ID, 'last_error_at', '', lazy: true);
 	}

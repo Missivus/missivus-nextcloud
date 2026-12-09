@@ -115,6 +115,7 @@ class RedirectGateTest extends MissivusTestCase {
 			new TokenCache($this->cacheFactory()),
 			new Logger($this->psrLogger()),
 			$this->dispatcher(),
+			$this->l10n(),
 		);
 	}
 

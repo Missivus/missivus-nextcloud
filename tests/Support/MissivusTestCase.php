@@ -250,6 +250,7 @@ abstract class MissivusTestCase extends TestCase {
 			new TokenCache($this->cacheFactory()),
 			new Logger($this->psrLogger()),
 			$this->dispatcher(),
+			$this->l10n(),
 		);
 	}
 

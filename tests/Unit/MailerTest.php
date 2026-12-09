@@ -215,13 +215,119 @@ class MailerTest extends MissivusTestCase {
 			$mailer->send($message);
 			$this->fail('expected a GraphException');
 		} catch (GraphException $e) {
-			$this->assertStringContainsString('ServiceUnavailable', $e->getMessage() . $e->getResponseBody());
+			$reference = $this->assertPublicFailure($e);
 		}
 		$this->assertCount(0, $this->innerSends, 'fallback off must never reach the inner mailer');
 		$errors = $this->logged('error');
-		$this->assertCount(1, $errors);
+		$this->assertCount(1, $errors, 'one log line per failure');
 		$this->assertStringContainsString('ServiceUnavailable', $errors[0]);
-		$this->assertNotSame('', $this->appConfigValues['last_error'] ?? '', 'the failure must surface on the settings page');
+		$this->assertStringContainsString('(reference ' . $reference . ')', $errors[0]);
+		$this->assertStringContainsString('ServiceUnavailable', $this->appConfigValues['last_error'] ?? '', 'the failure must surface on the settings page');
+		$this->assertStringContainsString('Reference ' . $reference, $this->appConfigValues['last_error'] ?? '');
+	}
+
+	public function testThePublicFailureNamesNothingOfTheTenant(): void {
+		$body = '{"error":{"code":"ErrorAccessDenied","message":"Access denied for tenant contoso.onmicrosoft.com, app 11111111-2222-3333-4444-555555555555, mailbox noreply@example.com"}}';
+		$this->configure();
+		$this->queueToken();
+		$this->queueResponse(403, $body);
+		$mailer = $this->makeMailer();
+		$message = $this->makeMessage();
+		$message->setTo(['someone@example.org']);
+		$message->setSubject('Private subject');
+
+		try {
+			$mailer->send($message);
+			$this->fail('expected a GraphException');
+		} catch (GraphException $e) {
+			$this->assertPublicFailure($e);
+			foreach (['contoso', '11111111-2222', 'noreply@example.com', 'ErrorAccessDenied', 'Graph', 'HTTP', 'Private subject', 'someone@example.org'] as $needle) {
+				$this->assertStringNotContainsString($needle, $e->getMessage());
+			}
+		}
+		$this->assertStringContainsString('ErrorAccessDenied', $this->logged('error')[0]);
+		$this->assertStringNotContainsString('Private subject', $this->logged('error')[0]);
+	}
+
+	public function testEveryFailureGetsItsOwnReference(): void {
+		$this->configure(['client_secret' => '']);
+		$mailer = $this->makeMailer();
+		$references = [];
+		foreach ([1, 2] as $attempt) {
+			$message = $this->makeMessage();
+			$message->setTo(['someone@example.org']);
+			try {
+				$mailer->send($message);
+				$this->fail('expected a GraphException');
+			} catch (GraphException $e) {
+				$references[] = $this->assertPublicFailure($e);
+			}
+		}
+		$this->assertNotSame($references[0], $references[1]);
+	}
+
+	public function testASuccessfulSendClearsTheFailureBanner(): void {
+		$this->configure(['last_error' => 'Reference 0badc0de: Missivus: Graph rejected the message (HTTP 503)', 'last_error_at' => '1700000000']);
+		$this->queueToken();
+		$this->queueResponse(202, '');
+		$message = $this->makeMessage();
+		$message->setTo(['someone@example.org']);
+
+		$this->assertSame([], $this->makeMailer()->send($message));
+		$this->assertSame('', $this->appConfigValues['last_error']);
+		$this->assertSame('', $this->appConfigValues['last_error_at']);
+	}
+
+	public function testATestSendClearsTheFailureBannerToo(): void {
+		// The settings page's test button and occ missivus:test both go through sendWithoutFallback().
+		$this->configure(['last_error' => 'Reference 0badc0de: old failure', 'last_error_at' => '1700000000']);
+		$this->queueToken();
+		$this->queueResponse(202, '');
+		$message = $this->makeMessage();
+		$message->setTo(['someone@example.org']);
+
+		$this->makeMailer()->sendWithoutFallback($message);
+		$this->assertSame('', $this->appConfigValues['last_error']);
+	}
+
+	public function testASuccessfulSendWritesNothingWhenThereIsNoBanner(): void {
+		$this->configure();
+		$this->queueToken();
+		$this->queueResponse(202, '');
+		$message = $this->makeMessage();
+		$message->setTo(['someone@example.org']);
+
+		$this->makeMailer()->send($message);
+		$this->assertArrayNotHasKey('last_error', $this->appConfigFlags, 'no appconfig write per mail');
+	}
+
+	public function testAFallbackSuccessKeepsTheBannerBecauseGraphStillFailed(): void {
+		$this->configure(['fallback_to_system' => '1']);
+		$this->queueToken();
+		$this->queueResponse(503, '{"error":{"code":"ServiceUnavailable"}}');
+		$message = $this->makeMessage();
+		$message->setTo(['someone@example.org']);
+
+		$this->assertSame([], $this->makeMailer()->send($message));
+		$this->assertStringContainsString('ServiceUnavailable', $this->appConfigValues['last_error'] ?? '');
+	}
+
+	/** @return string the reference */
+	private function assertPublicFailure(GraphException $e): string {
+		$this->assertSame(1, preg_match(
+			'/^The email could not be sent\. An administrator can find the details in the Nextcloud log \(reference: ([0-9a-f]{8})\)\.$/',
+			$e->getMessage(),
+			$m
+		), 'not the public message: ' . $e->getMessage());
+		$this->assertNull($e->getPrevious(), 'hosts print exception chains');
+		$this->assertSame(0, $e->getHttpStatus());
+		$this->assertSame('', $e->getResponseBody());
+		return $m[1];
+	}
+
+	/** What admins see: the settings page and the log. */
+	private function adminDetail(): string {
+		return ($this->appConfigValues['last_error'] ?? '') . "\n" . implode("\n", $this->logged('error'));
 	}
 
 	public function testWithTheFallbackOnTheInnerMailerSendsAndTheFailureIsStillLogged(): void {
@@ -248,8 +354,9 @@ class MailerTest extends MissivusTestCase {
 			$mailer->send($message);
 			$this->fail('expected a GraphException');
 		} catch (GraphException $e) {
-			$this->assertStringContainsString('client secret', $e->getMessage());
+			$this->assertPublicFailure($e);
 		}
+		$this->assertStringContainsString('client secret', $this->adminDetail());
 		$this->assertCount(0, $this->httpRequests, 'a configuration problem must not produce traffic');
 		$this->assertCount(1, $this->logged('error'));
 	}
@@ -264,8 +371,9 @@ class MailerTest extends MissivusTestCase {
 			$mailer->send($message);
 			$this->fail('expected a GraphException');
 		} catch (GraphException $e) {
-			$this->assertStringContainsString('From address', $e->getMessage());
+			$this->assertPublicFailure($e);
 		}
+		$this->assertStringContainsString('From address', $this->adminDetail());
 		$this->assertCount(0, $this->httpRequests, 'a configuration problem must not produce traffic');
 	}
 
@@ -282,10 +390,10 @@ class MailerTest extends MissivusTestCase {
 			$mailer->send($message);
 			$this->fail('expected a GraphException');
 		} catch (GraphException $e) {
-			$this->assertSame(403, $e->getHttpStatus());
-			foreach (['alias@example.com', 'noreply@example.com', 'not an alias', 'SendFromAliasEnabled', 'user mailbox', 'not officially support', 'ErrorSendAsDenied'] as $needle) {
-				$this->assertStringContainsString($needle, $e->getMessage());
-			}
+			$this->assertPublicFailure($e);
+		}
+		foreach (['alias@example.com', 'noreply@example.com', 'not an alias', 'SendFromAliasEnabled', 'user mailbox', 'not officially support', 'ErrorSendAsDenied'] as $needle) {
+			$this->assertStringContainsString($needle, $this->appConfigValues['last_error'] ?? '');
 		}
 		// The settings page (last_error) and the log carry the same explanation.
 		$this->assertStringContainsString('SendFromAliasEnabled', $this->appConfigValues['last_error'] ?? '');
@@ -314,9 +422,10 @@ class MailerTest extends MissivusTestCase {
 			$mailer->send($message);
 			$this->fail('expected a GraphException');
 		} catch (GraphException $e) {
-			$this->assertStringContainsString('ErrorSendAsDenied', $e->getMessage());
-			$this->assertStringNotContainsString('SendFromAliasEnabled', $e->getMessage());
+			$this->assertPublicFailure($e);
 		}
+		$this->assertStringContainsString('ErrorSendAsDenied', $this->adminDetail());
+		$this->assertStringNotContainsString('SendFromAliasEnabled', $this->adminDetail());
 	}
 
 	public function testSendWithoutFallbackIgnoresTheEnabledSwitchAndTheFallback(): void {
@@ -349,9 +458,9 @@ class MailerTest extends MissivusTestCase {
 			$this->fail('expected a GraphException');
 		} catch (GraphException $e) {
 			$this->assertNoSecretIn($e->getMessage(), 'the exception message');
-			$this->assertNoSecretIn($e->getResponseBody(), 'the exception body');
-			$this->assertStringContainsString('invalid_client', $e->getMessage() . $e->getResponseBody());
+			$this->assertPublicFailure($e);
 		}
+		$this->assertStringContainsString('invalid_client', $this->adminDetail());
 		foreach ($this->logLines as $line) {
 			$this->assertNoSecretIn($line['message'], 'the log');
 		}
@@ -372,8 +481,9 @@ class MailerTest extends MissivusTestCase {
 			$this->fail('expected a GraphException');
 		} catch (GraphException $e) {
 			$this->assertNoSecretIn($e->getMessage(), 'the exception');
-			$this->assertStringContainsString('graph_base_url', $e->getMessage());
+			$this->assertPublicFailure($e);
 		}
+		$this->assertStringContainsString('graph_base_url', $this->adminDetail());
 		$this->assertCount(0, $this->httpRequests, 'nothing may leave the process towards a poisoned endpoint');
 		foreach ($this->logLines as $line) {
 			$this->assertNoSecretIn($line['message'], 'the log');
@@ -395,8 +505,9 @@ class MailerTest extends MissivusTestCase {
 			$this->fail('expected a GraphException');
 		} catch (GraphException $e) {
 			$this->assertNoSecretIn($e->getMessage(), 'the exception');
-			$this->assertStringContainsString('login_base_url', $e->getMessage());
+			$this->assertPublicFailure($e);
 		}
+		$this->assertStringContainsString('login_base_url', $this->adminDetail());
 		$this->assertCount(0, $this->httpRequests);
 		foreach ($this->logLines as $line) {
 			$this->assertNoSecretIn($line['message'], 'the log');

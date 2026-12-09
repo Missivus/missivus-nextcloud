@@ -14,6 +14,7 @@ use OCA\Missivus\Adapter\Logger;
 use OCA\Missivus\Adapter\TokenCache;
 use OCA\Missivus\Service\ConfigService;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IL10N;
 use OCP\Mail\IMailer;
 
 /**
@@ -28,6 +29,7 @@ class MailerFactory {
 		private TokenCache $tokenCache,
 		private Logger $logger,
 		private IEventDispatcher $dispatcher,
+		private IL10N $l,
 	) {
 	}
 
@@ -40,6 +42,7 @@ class MailerFactory {
 			$this->tokenCache,
 			$this->logger,
 			$this->dispatcher,
+			$this->l,
 		);
 	}
 }

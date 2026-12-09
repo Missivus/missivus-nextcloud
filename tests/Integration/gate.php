@@ -15,6 +15,7 @@ declare(strict_types=1);
  *     php gate.php one      <dir> <status> <step>  one redirect case (called by "redirect")
  *     php gate.php fail     <dir>                  configure, then make host A refuse every send
  *     php gate.php succeed  <dir>                  configure, then let host A accept every send
+ *     php gate.php public   <dir>                  what a non-admin sees when a send fails
  *
  * Every send goes through the IMailer Nextcloud hands out (the Missivus decorator), Nextcloud's own
  * HTTP client and its bundled Guzzle, against two TLS mock hosts on the loopback interface. Host A
@@ -139,8 +140,135 @@ if ($mode === 'fail' || $mode === 'succeed') {
 	exit(0);
 }
 
+if ($mode === 'public') {
+	exit(publicGate($root, $dir));
+}
+
 fwrite(STDERR, "unknown mode $mode\n");
 exit(2);
+
+/**
+ * The public-error gate. Graph answers 403 with a body that names the tenant, the application and
+ * the mailbox, as a real error does. Then, over HTTP as people would:
+ *  - alice (not an admin) changes the note of her share by email: core's ShareByMailProvider sends
+ *    the note without a handler of its own, so the failure goes back to her browser;
+ *  - an anonymous visitor asks for alice's password reset: core answers "success" whatever happens
+ *    and logs the exception it caught.
+ * Passes when no response shows a canary and each failed send leaves exactly one detailed log line,
+ * ours, under a reference that core's own line repeats.
+ */
+function publicGate(string $root, string $dir): int {
+	$canaries = canaries($dir);
+	// What a Graph error body names. The mailbox is left out on purpose: the "forcing From" hint
+	// names it on every send, and that is the admin's own configuration, not error detail.
+	$detail = array_intersect_key($canaries, array_flip(['tenant', 'client']));
+	$problems = [];
+	$log = $root . '/data/nextcloud.log';
+
+	setScenario($dir, null);
+	$created = http('POST', '/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', [
+		'path' => '/Readme.md', 'shareType' => '4', 'shareWith' => 'someone@example.org',
+	], 'alice');
+	$share = json_decode($created['body'], true)['ocs']['data']['id'] ?? null;
+	if ($share === null) {
+		echo "could not create the share (HTTP {$created['status']}): {$created['body']}\n";
+		return 2;
+	}
+	file_put_contents($log, '');
+
+	$failing = json_encode(['error' => [
+		'code' => 'ErrorAccessDenied',
+		'message' => 'Access to OData is disabled for tenant ' . $canaries['tenant'] . ', app ' . $canaries['client']
+			. ', mailbox ' . $canaries['sender'] . '.',
+	]]);
+	setScenario($dir, ['step' => 'send', 'status' => 403, 'body' => $failing]);
+
+	$note = http('PUT', '/ocs/v2.php/apps/files_sharing/api/v1/shares/' . $share . '?format=json', ['note' => 'Please read this.'], 'alice');
+	echo "alice changes her share's note: HTTP {$note['status']}\n  " . $note['body'] . "\n";
+
+	$reset = http('POST', '/index.php/lostpassword/email', ['user' => 'alice'], null);
+	echo "anonymous password reset for alice: HTTP {$reset['status']}\n  " . $reset['body'] . "\n";
+
+	foreach (['the share response' => $note['body'], 'the password-reset response' => $reset['body']] as $where => $text) {
+		foreach ($detail as $name => $canary) {
+			if (str_contains($text, $canary)) {
+				$problems[] = "$where shows the $name";
+			}
+		}
+	}
+
+	$lines = array_values(array_filter(explode("\n", (string)file_get_contents($log))));
+	$carrying = array_values(array_filter($lines, static function (string $line) use ($detail): bool {
+		foreach ($detail as $canary) {
+			if (str_contains($line, $canary)) {
+				return true;
+			}
+		}
+		return false;
+	}));
+	echo count($lines) . ' log lines, ' . count($carrying) . " carry the detail:\n";
+	foreach ($lines as $line) {
+		$entry = json_decode($line, true);
+		echo '  [' . ($entry['app'] ?? '?') . '] ' . substr((string)($entry['message'] ?? $line), 0, 220) . "\n";
+	}
+	// Two failed sends: one detailed line each, ours, with the reference that core's own line repeats.
+	if (count($carrying) !== 2) {
+		$problems[] = count($carrying) . ' log lines carry the detail, not 2 (one per failed send)';
+	}
+	foreach ($carrying as $line) {
+		$entry = json_decode($line, true);
+		if (($entry['app'] ?? '') !== 'missivus') {
+			$problems[] = 'a log line from ' . ($entry['app'] ?? '?') . ' carries the detail';
+		} elseif (!preg_match('/reference ([0-9a-f]{8})/', (string)$entry['message'], $m)) {
+			$problems[] = 'the detailed log line carries no reference';
+		} elseif (count(array_filter($lines, static fn (string $l): bool => str_contains($l, $m[1]))) < 2) {
+			$problems[] = 'no other log line (core\'s) names reference ' . $m[1];
+		}
+	}
+
+	$appConfig = \OCP\Server::get(\OCP\IAppConfig::class);
+	$appConfig->clearCache(true);   // the web requests wrote it, not this process
+	$lastError = $appConfig->getValueString('missivus', 'last_error', '', lazy: true);
+	echo "settings page banner: $lastError\n";
+	if (!str_contains($lastError, 'ErrorAccessDenied')) {
+		$problems[] = 'the settings page does not show the detail to the admin';
+	}
+
+	echo "\n" . count($problems) . " problems\n";
+	foreach ($problems as $problem) {
+		echo "  - $problem\n";
+	}
+	return $problems === [] ? 0 : 1;
+}
+
+/** @return array{status: int, body: string} */
+function http(string $method, string $path, array $fields, ?string $user): array {
+	static $jar = null;
+	$jar ??= tempnam(sys_get_temp_dir(), 'jar');
+	$headers = ['OCS-APIRequest: true', 'Accept: application/json'];
+	if ($user === null) {
+		// A browser session: the page's request token, as the password-reset form sends it.
+		$page = curl_init('http://localhost/index.php/login');
+		curl_setopt_array($page, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar]);
+		$html = (string)curl_exec($page);
+		preg_match('/data-requesttoken="([^"]+)"/', $html, $m);
+		$headers[] = 'requesttoken: ' . ($m[1] ?? '');
+	}
+	$ch = curl_init('http://localhost' . $path);
+	curl_setopt_array($ch, [
+		CURLOPT_CUSTOMREQUEST => $method,
+		CURLOPT_POSTFIELDS => http_build_query($fields),
+		CURLOPT_HTTPHEADER => $headers,
+		CURLOPT_RETURNTRANSFER => true,
+		CURLOPT_COOKIEJAR => $jar,
+		CURLOPT_COOKIEFILE => $jar,
+	]);
+	if ($user !== null) {
+		curl_setopt($ch, CURLOPT_USERPWD, $user . ':' . 'local-Only-Alice-42');
+	}
+	$body = (string)curl_exec($ch);
+	return ['status' => (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'body' => $body];
+}
 
 function canaries(string $dir): array {
 	$file = $dir . '/canaries.json';
